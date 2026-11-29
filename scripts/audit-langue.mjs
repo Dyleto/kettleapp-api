@@ -172,13 +172,30 @@ const segments = (name) =>
     s.toLowerCase()
   );
 
+/**
+ * Retire les commentaires d'un source, et seulement eux.
+ *
+ * `\/\/[^\n]*` seul prenait pour un commentaire le `//` d'une adresse dans
+ * une chaîne — `'https://kettle.app'` —, et le reste de la ligne échappait
+ * aux deux règles : un « connectez-vous » posé après une adresse passait
+ * (revue de develop). Les chaînes sont lues d'abord, dans le même passage :
+ * un `//` qui est dedans n'ouvre rien.
+ */
+const SOURCE_PARTS =
+  /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g;
+const withoutComments = (source, blank) =>
+  source.replace(SOURCE_PARTS, (part) =>
+    part.startsWith('/') ? blank(part) : part
+  );
+
 const names = [];
 for (const file of files) {
   const rel = relative(ROOT, file);
   // Ni commentaires ni chaînes : on ne juge que des noms.
-  const code = readFileSync(file, 'utf8')
-    .replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ')
-    .replace(/'[^'\n]*'|"[^"\n]*"/g, " '' ");
+  const code = withoutComments(readFileSync(file, 'utf8'), () => ' ').replace(
+    /'[^'\n]*'|"[^"\n]*"/g,
+    " '' "
+  );
   const seen = new Set();
   for (const rx of DECLARATIONS) {
     for (const hit of code.matchAll(rx)) {
@@ -230,9 +247,8 @@ for (const file of files) {
   // Les commentaires citent volontiers l'ancien texte pour dire pourquoi il
   // a changé : on ne juge que ce qui reste une fois qu'ils sont retirés. Les
   // retours à la ligne sont gardés, pour que le numéro de ligne reste juste.
-  const shown = readFileSync(file, 'utf8').replace(
-    /\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
-    (comment) => comment.replace(/[^\n]/g, ' ')
+  const shown = withoutComments(readFileSync(file, 'utf8'), (comment) =>
+    comment.replace(/[^\n]/g, ' ')
   );
   shown.split('\n').forEach((text, index) => {
     if (FORMAL.test(text.replace(NOT_A_VERB, ' '))) {

@@ -23,7 +23,7 @@ export type LadderInput = {
 };
 
 type ExerciseLike = { order: number; performed?: IPerformed };
-type BlockLike = { order: number; exercises: ExerciseLike[] };
+type BlockLike = { order: number; type?: string; exercises: ExerciseLike[] };
 
 // Le bloc rendu, dont les exercices portent maintenant `performed`.
 type WithPerformed<B extends BlockLike> = Omit<B, 'exercises'> & {
@@ -118,8 +118,13 @@ export const applyRoundsDone = <B extends { order: number }>(
  * — les paliers, la limite — reste celle du coach, et c'est leur
  * comparaison qui l'intéresse : « palier 5 sur 7 en 12:00 ». Zéro palier
  * est une réponse : le client était là, la limite est tombée au premier.
+ *
+ * Sur une échelle seulement. L'échelle et le chipper écrivent le même
+ * `performedSeconds` : un résultat de chaque sur le même rang, et le second
+ * effaçait le temps du premier (revue de develop). Le type du bloc dit
+ * lequel le concerne.
  */
-export const applyLadderDone = <B extends { order: number }>(
+export const applyLadderDone = <B extends { order: number; type?: string }>(
   blocks: B[],
   entries?: LadderInput[]
 ): (B & { performedRungs?: number; performedSeconds?: number })[] => {
@@ -130,7 +135,7 @@ export const applyLadderDone = <B extends { order: number }>(
 
   return blocks.map((block) => {
     const entry = byBlock.get(block.order);
-    return entry === undefined
+    return entry === undefined || block.type !== 'ladder'
       ? block
       : {
           ...block,
@@ -139,6 +144,9 @@ export const applyLadderDone = <B extends { order: number }>(
         };
   });
 };
+
+// Les formats dont le résultat est « mouvements faits, au chrono ».
+const CHIPPER_TYPES = new Set(['chipper', 'timecap']);
 
 // Ce que le client envoie pour un chipper ou un TimeCap borné : les
 // mouvements entièrement faits et le temps au chrono, en secondes.
@@ -158,8 +166,10 @@ export type ChipperInput = {
  * pas un mouvement — « palier 5 sur 7 » et « mouvement 3 sur 4 » ne se
  * comparent pas. Zéro est une réponse : la limite est tombée pendant le
  * premier.
+ *
+ * Sur un chipper ou un TimeCap seulement, pour la raison d'`applyLadderDone`.
  */
-export const applyChipperDone = <B extends { order: number }>(
+export const applyChipperDone = <B extends { order: number; type?: string }>(
   blocks: B[],
   entries?: ChipperInput[]
 ): (B & { performedMovements?: number; performedSeconds?: number })[] => {
@@ -170,7 +180,7 @@ export const applyChipperDone = <B extends { order: number }>(
 
   return blocks.map((block) => {
     const entry = byBlock.get(block.order);
-    return entry === undefined
+    return entry === undefined || !CHIPPER_TYPES.has(block.type ?? '')
       ? block
       : {
           ...block,

@@ -121,6 +121,14 @@ describe('un identifiant d’URL est contrôlé, pas transmis', () => {
     expect(r.status).toBe(200);
   });
 
+  // Les services comparent des chaînes : en majuscules, l'identifiant
+  // passait la validation et ne désignait plus rien.
+  it('un ObjectId en majuscules arrive en minuscules', async () => {
+    const r = await request(app).get('/thing/507F1F77BCF86CD799439011');
+    expect(r.status).toBe(200);
+    expect(r.body.params.id).toBe('507f1f77bcf86cd799439011');
+  });
+
   it('un identifiant mal formé est refusé, et la réponse nomme le champ', async () => {
     const r = await request(app).get('/thing/pas-un-id');
     expect(r.status).toBe(400);

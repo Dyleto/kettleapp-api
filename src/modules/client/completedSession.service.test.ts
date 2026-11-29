@@ -211,6 +211,29 @@ describe('tout ce que le client rend, en une fois', () => {
     });
   });
 
+  // L'échelle et le chipper écrivent le même `performedSeconds` : visant le
+  // même rang, le second effaçait le temps du premier.
+  it('un résultat d’échelle et un de chipper sur le même bloc : seul le sien compte', () => {
+    const after = applySessionResults(session(), {
+      ladderDone: [{ blockOrder: 2, rungs: 5, seconds: 720 }],
+      chipperDone: [{ blockOrder: 2, movements: 2, seconds: 900 }],
+    });
+    expect(after[1]).toMatchObject({
+      performedRungs: 5,
+      performedSeconds: 720,
+    });
+    expect(after[1]).not.toHaveProperty('performedMovements');
+  });
+
+  it('un résultat de chipper sur une échelle n’est pas posé, ni l’inverse', () => {
+    const after = applySessionResults(session(), {
+      ladderDone: [{ blockOrder: 3, rungs: 5, seconds: 720 }],
+      chipperDone: [{ blockOrder: 2, movements: 2, seconds: 900 }],
+    });
+    expect(after[1]).not.toHaveProperty('performedSeconds');
+    expect(after[2]).not.toHaveProperty('performedSeconds');
+  });
+
   it('ne touche à rien quand le client ne rend rien', () => {
     const after = applySessionResults(session(), {});
     expect(after).toEqual(session());
